@@ -1,11 +1,14 @@
 package pe.edu.senati.citas_terapista_api;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -13,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import pe.edu.senati.citas_terapista_api.usuario.repository.UsuarioRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -21,6 +25,14 @@ class Rama1LoginPerfilTests {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private UsuarioRepository usuarios;
+
+    private static String basic(String email, String password) {
+        String raw = email + ":" + password;
+        return "Basic " + Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
 
     @Test
     void inicioDevuelveOk() throws Exception {
@@ -105,7 +117,9 @@ class Rama1LoginPerfilTests {
 
     @Test
     void perfilExistenteYNoExistente() throws Exception {
-        mockMvc.perform(get("/api/terapistas/2"))
+        String authMaria = basic("maria.gutierrez@terapias.pe", "Clave123");
+
+        mockMvc.perform(get("/api/terapistas/2").header("Authorization", authMaria))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(2))
                 .andExpect(jsonPath("$.usuarioId").value(5))
@@ -113,13 +127,46 @@ class Rama1LoginPerfilTests {
                 .andExpect(jsonPath("$.dni").value("42368904"))
                 .andExpect(jsonPath("$.activo").value(true));
 
-        mockMvc.perform(get("/api/terapistas/999"))
+        mockMvc.perform(get("/api/terapistas/999").header("Authorization", authMaria))
                 .andExpect(status().isNotFound());
     }
 
     @Test
+    void seguridadBasicaBCryptYRoles() throws Exception {
+        // Todas las contraseñas migradas empiezan con $2
+        assertTrue(usuarios.findAll().stream().allMatch(u -> u.getPassword().startsWith("$2")));
+
+        // Sin autenticación -> 401
+        mockMvc.perform(get("/api/terapistas/1"))
+                .andExpect(status().isUnauthorized());
+
+        // Basic Auth correcto (TERAPISTA) -> 200
+        mockMvc.perform(get("/api/terapistas/1")
+                        .header("Authorization", basic("maria.gutierrez@terapias.pe", "Clave123")))
+                .andExpect(status().isOk());
+
+        // Basic Auth con contraseña equivocada -> 401
+        mockMvc.perform(get("/api/terapistas/1")
+                        .header("Authorization", basic("maria.gutierrez@terapias.pe", "Incorrecta")))
+                .andExpect(status().isUnauthorized());
+
+        // Basic Auth con otro rol (CLIENTE) -> 403
+        mockMvc.perform(get("/api/terapistas/1")
+                        .header("Authorization", basic("ana.quispe@correo.com", "Clave123")))
+                .andExpect(status().isForbidden());
+
+        // Basic Auth con usuario inactivo -> 401
+        mockMvc.perform(get("/api/terapistas/1")
+                        .header("Authorization", basic("diego.ramirez@terapias.pe", "Clave123")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void actualizarPerfilYValidaciones() throws Exception {
+        String authMaria = basic("maria.gutierrez@terapias.pe", "Clave123");
+
         mockMvc.perform(put("/api/terapistas/1")
+                        .header("Authorization", authMaria)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"nombres":"María","apellidos":"Gutiérrez León","telefono":"987100299"}
@@ -132,6 +179,7 @@ class Rama1LoginPerfilTests {
 
         // Restaurar teléfono original
         mockMvc.perform(put("/api/terapistas/1")
+                        .header("Authorization", authMaria)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"nombres":"María","apellidos":"Gutiérrez León","telefono":"987100201"}
@@ -140,6 +188,7 @@ class Rama1LoginPerfilTests {
 
         // Nombres vacíos -> 400
         mockMvc.perform(put("/api/terapistas/1")
+                        .header("Authorization", authMaria)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"nombres":"","apellidos":"Gutiérrez León","telefono":"987100201"}
@@ -148,6 +197,7 @@ class Rama1LoginPerfilTests {
 
         // Teléfono inválido -> 400
         mockMvc.perform(put("/api/terapistas/1")
+                        .header("Authorization", authMaria)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"nombres":"María","apellidos":"Gutiérrez León","telefono":"812345678"}
@@ -156,6 +206,7 @@ class Rama1LoginPerfilTests {
 
         // Terapista inexistente -> 404
         mockMvc.perform(put("/api/terapistas/999")
+                        .header("Authorization", authMaria)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"nombres":"María","apellidos":"Gutiérrez León","telefono":"987100201"}

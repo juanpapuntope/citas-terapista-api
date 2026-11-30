@@ -10,11 +10,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import org.hibernate.annotations.Immutable;
 
-/** Entidad de solo lectura mapeada a la tabla usuarios. */
+/** Entidad mapeada a la tabla usuarios. Las contraseñas se almacenan cifradas con BCrypt. */
 @Entity
-@Immutable
 @Table(name = "usuarios")
 public class Usuario {
 

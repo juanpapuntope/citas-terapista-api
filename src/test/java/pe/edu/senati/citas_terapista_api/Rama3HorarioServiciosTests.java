@@ -4,6 +4,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -19,9 +21,12 @@ class Rama3HorarioServiciosTests {
     @Autowired
     private MockMvc mockMvc;
 
+    private static final String AUTH_TERAPISTA = "Basic " + Base64.getEncoder()
+            .encodeToString("maria.gutierrez@terapias.pe:Clave123".getBytes(StandardCharsets.UTF_8));
+
     @Test
     void horarioTerapistaExistenteDevuelve200Ordenado() throws Exception {
-        mockMvc.perform(get("/api/terapistas/1/horario"))
+        mockMvc.perform(get("/api/terapistas/1/horario").header("Authorization", AUTH_TERAPISTA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(6))
                 .andExpect(jsonPath("$[0].diaSemana").value(1))
@@ -31,7 +36,7 @@ class Rama3HorarioServiciosTests {
                 .andExpect(jsonPath("$[5].diaSemana").value(6))
                 .andExpect(jsonPath("$[5].dia").value("Sábado"));
 
-        mockMvc.perform(get("/api/terapistas/6/horario"))
+        mockMvc.perform(get("/api/terapistas/6/horario").header("Authorization", AUTH_TERAPISTA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].diaSemana").value(6))
@@ -42,13 +47,13 @@ class Rama3HorarioServiciosTests {
 
     @Test
     void horarioTerapistaInexistenteDevuelve404() throws Exception {
-        mockMvc.perform(get("/api/terapistas/999/horario"))
+        mockMvc.perform(get("/api/terapistas/999/horario").header("Authorization", AUTH_TERAPISTA))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void serviciosTerapistaExistenteDevuelve200() throws Exception {
-        mockMvc.perform(get("/api/terapistas/1/servicios"))
+        mockMvc.perform(get("/api/terapistas/1/servicios").header("Authorization", AUTH_TERAPISTA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].id").value(1))
@@ -61,7 +66,7 @@ class Rama3HorarioServiciosTests {
 
     @Test
     void serviciosTerapistaInexistenteDevuelve404() throws Exception {
-        mockMvc.perform(get("/api/terapistas/999/servicios"))
+        mockMvc.perform(get("/api/terapistas/999/servicios").header("Authorization", AUTH_TERAPISTA))
                 .andExpect(status().isNotFound());
     }
 }
