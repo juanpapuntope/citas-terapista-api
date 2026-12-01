@@ -10,6 +10,7 @@ import pe.edu.senati.citas_terapista_api.horario.dto.HorarioResponse;
 import pe.edu.senati.citas_terapista_api.horario.dto.ServicioTerapistaResponse;
 import pe.edu.senati.citas_terapista_api.horario.service.HorarioService;
 import pe.edu.senati.citas_terapista_api.horario.service.ServicioTerapistaService;
+import pe.edu.senati.citas_terapista_api.seguridad.SesionActual;
 
 /** Controlador REST para consultar horarios y servicios de una terapista. */
 @RestController
@@ -28,11 +29,13 @@ public class HorarioController {
 
     @GetMapping("/{id}/horario")
     public ResponseEntity<List<HorarioResponse>> obtenerHorario(@PathVariable Long id) {
+        SesionActual.exigirPropio("terapistaId", id);
         return ResponseEntity.ok(horarioService.listarPorTerapista(id));
     }
 
     @GetMapping("/{id}/servicios")
     public ResponseEntity<List<ServicioTerapistaResponse>> obtenerServicios(@PathVariable Long id) {
+        SesionActual.exigirPropio("terapistaId", id);
         return ResponseEntity.ok(servicioTerapistaService.listarPorTerapista(id));
     }
 }
