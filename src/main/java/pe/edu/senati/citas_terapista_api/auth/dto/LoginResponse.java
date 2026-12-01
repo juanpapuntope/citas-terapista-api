@@ -6,5 +6,7 @@ public record LoginResponse(
         String email,
         String rol,
         Long terapistaId,
-        String nombre) {
+        String nombre,
+        String token,
+        long expiraEnMinutos) {
 }
